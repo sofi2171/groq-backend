@@ -8,14 +8,13 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Check if API Key exists
-if (!process.env.GROQ_API_KEY) {
-    console.error("ERROR: GROQ_API_KEY is missing in Environment Variables!");
+// API Key Check - Agar Render pe key missing hogi toh logs mein dikh jayega
+const apiKey = process.env.GROQ_API_KEY;
+if (!apiKey) {
+    console.error("CRITICAL ERROR: GROQ_API_KEY is not defined!");
 }
 
-const groq = new Groq({
-    apiKey: process.env.GROQ_API_KEY
-});
+const groq = new Groq({ apiKey });
 
 const SYSTEM_PROMPT = `You are PharmPro AI, a professional pharmacy assistant. 
 Tone: Expert and concise. Goal: Help with pharmacy dashboard and inventory.`;
@@ -30,29 +29,40 @@ app.post('/chat', async (req, res) => {
         const completion = await groq.chat.completions.create({
             messages: [
                 { role: "system", content: SYSTEM_PROMPT },
-                { role: "user", content: message }
+                { role: "user", content: String(message) } // Explicitly stringify
             ],
             model: "llama3-8b-8192",
+            temperature: 0.7, // Thora creative lekin accurate
         });
 
-        res.json({ response: completion.choices[0].message.content });
+        // Safe Response Checking
+        if (completion && completion.choices && completion.choices[0]) {
+            res.json({ response: completion.choices[0].message.content });
+        } else {
+            res.status(500).json({ error: "Groq returned an empty response" });
+        }
+        
     } catch (error) {
-        console.error("Groq API Error:", error.message);
-        res.status(500).json({ error: "API issue, check logs." });
+        // Yeh logs Render ke console mein nazar ayenge
+        console.error("GROQ_SDK_ERROR:", error.message);
+        res.status(500).json({ 
+            error: "Backend Error", 
+            details: error.message 
+        });
     }
 });
 
-// Ping endpoint for self-wake
 app.get('/ping', (req, res) => res.send('Awake'));
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
     console.log(`Server live on port ${PORT}`);
     
-    // Self-ping to stay awake every 3 mins
+    // Auto-ping logic
     setInterval(() => {
+        // Apne hi url ko ping karna taake Render sleep na kare
         axios.get(`https://groq-backend-mk34.onrender.com/ping`)
-            .then(() => console.log("Self-ping: Keep Alive"))
-            .catch(err => console.log("Ping failed, it's okay."));
+            .then(() => console.log("Self-ping success"))
+            .catch(err => console.log("Ping failed: ", err.message));
     }, 3 * 60 * 1000);
 });
