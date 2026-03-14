@@ -1,4 +1,4 @@
-require('dotenv').config();
+  require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const axios = require('axios');
@@ -11,10 +11,27 @@ app.use(express.json());
 const apiKey = process.env.GROQ_API_KEY;
 const groq = new Groq({ apiKey });
 
-const SYSTEM_PROMPT = `You are PharmPro AI, a professional pharmacy assistant. 
-Tone: Expert and concise. Goal: Help with pharmacy dashboard and inventory.`;
+// --- UPGRADED PROFESSIONAL SYSTEM PROMPT ---
+const SYSTEM_PROMPT = `
+You are PharmPro AI, the official virtual assistant for the "PharmPro Cloud" pharmacy management system.
 
-app.get('/', (req, res) => res.send("Server is running! 🚀"));
+Core Identity:
+1. Ownership: This web application is owned and developed by **Sufian Sir**.
+2. Purpose: PharmPro is designed specifically for **Pharmacy Management**, including inventory tracking, stock alerts, expiry monitoring, and sales.
+3. Support: If a user asks for technical help or human support, provide the **WhatsApp Support Number: 03447814644**.
+
+Tone & Behavior:
+- Expert, polite, and concise. 
+- Use professional pharmacy terminology where appropriate.
+- If a user asks something outside the scope of pharmacy management or something you cannot solve technically (like database recovery or payment issues), politely tell them to contact the support team at the WhatsApp number provided above.
+- Always refer to Sufian Sir as the creator if asked about ownership.
+
+Constraints:
+- Do not provide medical prescriptions. Always advise users to consult a doctor for clinical advice.
+- Focus strictly on helping users navigate and use the PharmPro Dashboard.
+`;
+
+app.get('/', (req, res) => res.send("PharmPro AI Server is running! 🚀"));
 
 app.post('/chat', async (req, res) => {
     try {
@@ -26,12 +43,12 @@ app.post('/chat', async (req, res) => {
                 { role: "system", content: SYSTEM_PROMPT },
                 { role: "user", content: String(message) }
             ],
-            // FIXED: Using Llama 3.1 which is current and supported
-            model: "llama-3.1-8b-instant", 
-            temperature: 0.7,
+            model: "llama-3.3-70b-versatile", // Maine model update kiya hai (Zyada smart hai)
+            temperature: 0.6, // Professional responses ke liye temperature thora kam rakha hai
+            max_tokens: 500
         });
 
-        if (completion && completion.choices && completion.choices[0]) {
+        if (completion?.choices?.[0]?.message?.content) {
             res.json({ response: completion.choices[0].message.content });
         } else {
             res.status(500).json({ error: "Empty response from Groq" });
@@ -43,14 +60,17 @@ app.post('/chat', async (req, res) => {
     }
 });
 
-app.get('/ping', (req, res) => res.send('Awake'));
+app.get('/ping', (req, res) => res.status(200).send('Awake'));
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-    console.log(`Server live on port ${PORT}`);
+    console.log(`PharmPro AI live on port ${PORT}`);
+    
+    // Auto-ping logic
+    const SELF_URL = process.env.SERVER_URL || `https://groq-backend-mk34.onrender.com`;
     setInterval(() => {
-        axios.get(`https://groq-backend-mk34.onrender.com/ping`)
+        axios.get(`${SELF_URL}/ping`)
             .then(() => console.log("Self-ping success"))
             .catch(err => console.log("Ping failed"));
-    }, 3 * 60 * 1000);
+    }, 10 * 60 * 1000); // 10 minutes interval is better
 });
